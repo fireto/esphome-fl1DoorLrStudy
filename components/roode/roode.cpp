@@ -79,6 +79,8 @@ void Roode::path_tracking(Zone *zone) {
   int AllZonesCurrentStatus = 0;
   int AnEventHasOccured = 0;
 
+  // Use sliding-window minimum to debounce noisy readings — a single close reading
+  // should trigger SOMEONE, so min is more reliable than last or average distance.
   if (zone->getMinDistance() < zone->threshold.max && zone->getMinDistance() > zone->threshold.min) {
     CurrentZoneStatus = SOMEONE;
     if (presence_sensor != nullptr) {
@@ -122,6 +124,9 @@ void Roode::path_tracking(Zone *zone) {
     if ((left_previous_status_ == NOBODY) && (right_previous_status_ == NOBODY)) {
       ESP_LOGD(TAG, "Nobody anywhere, AllZonesCurrentStatus: %d", AllZonesCurrentStatus);
       if (path_track_filling_size_ == 4) {
+        // path_track encodes zone activity as: left=1, right=2, both=3.
+        // Entry sequence: right first (2), both (3), left last (1) → [2,3,1]
+        // Exit  sequence: left first (1), both (3), right last (2) → [1,3,2]
         if ((path_track_[1] == 1) && (path_track_[2] == 3) && (path_track_[3] == 2)) {
           ESP_LOGI("Roode pathTracking", "Exit detected.");
           this->updateCounter(-1);

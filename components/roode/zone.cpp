@@ -72,6 +72,9 @@ void Zone::calibrateThreshold(TofSensor *distanceSensor, int number_attempts) {
 }
 
 void Zone::roi_calibration(uint16_t entry_threshold, uint16_t exit_threshold, Orientation orientation) {
+  // Empirical formula: ROI size scales with distance so the sensor FOV covers the
+  // doorway regardless of mounting height. Constants (0.15, 0.34) are VL53L1X
+  // optics parameters; result is clamped to [4,8] SPAD columns.
   int function_of_the_distance = 16 * (1 - (0.15 * 2) / (0.34 * (std::min(entry_threshold, exit_threshold) / 1000)));
   int ROI_size = std::min(8, std::max(4, function_of_the_distance));
   this->roi.width = this->roi_override.width ?: ROI_size;
