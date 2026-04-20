@@ -87,9 +87,13 @@ pcf8574:
     pcf8575: False
 
 button:
-# restart the controller from HA button  
+# restart the controller from HA button
   - platform: restart
     name: $upperDevicename Restart
+
+  - platform: roode
+    recalibration:
+      name: $upperDevicename Recalibrate
   
 # Trigger open study door action
   - platform: template

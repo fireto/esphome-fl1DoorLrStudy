@@ -2,6 +2,7 @@
 #include <math.h>
 
 #include "esphome/components/binary_sensor/binary_sensor.h"
+#include "esphome/components/button/button.h"
 #include "esphome/components/sensor/sensor.h"
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "esphome/core/application.h"
@@ -142,6 +143,15 @@ class Roode : public PollingComponent {
   int medium_distance_threshold = 2000;
   int medium_long_distance_threshold = 2700;
   int long_distance_threshold = 3400;
+};
+
+class RecalibrationButton : public button::Button, public Component {
+ public:
+  void set_roode(Roode *roode) { this->roode_ = roode; }
+  void press_action() override { this->roode_->recalibration(); }
+
+ protected:
+  Roode *roode_;
 };
 
 }  // namespace roode

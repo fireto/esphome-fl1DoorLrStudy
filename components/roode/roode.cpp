@@ -167,7 +167,7 @@ void Roode::updateCounter(int delta) {
   if (this->people_counter == nullptr) {
     return;
   }
-  auto next = this->people_counter->state + (float) delta;
+  auto next = std::max(0.0f, this->people_counter->state + (float) delta);
   ESP_LOGI(TAG, "Updating people count: %d", (int) next);
   auto call = this->people_counter->make_call();
   call.set_value(next);

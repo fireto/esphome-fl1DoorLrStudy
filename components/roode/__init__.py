@@ -36,7 +36,7 @@ def NullableSchema(*args, default: Any = None, **kwargs):
 
 
 DEPENDENCIES = ["vl53l1x"]
-AUTO_LOAD = ["vl53l1x", "sensor", "binary_sensor", "text_sensor", "number"]
+AUTO_LOAD = ["vl53l1x", "sensor", "binary_sensor", "text_sensor", "number", "button"]
 MULTI_CONF = True
 
 CONF_ROODE_ID = "roode_id"
