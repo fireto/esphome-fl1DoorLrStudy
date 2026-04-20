@@ -2,12 +2,22 @@
 substitutions:
   devicename: fl1-door-livingroom-study
   upperDevicename: fl1DoorLivingroomStudy
-
+  domainName: .vn.fireto.net
+  
 esphome:
   name: $devicename
+  on_boot:
+    priority: 900.0
+    then:
+      - lambda: |-
+          esp_ota_mark_app_valid_cancel_rollback();
 
 esp32:
   board: esp32-poe
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_ESP_TASK_WDT_TIMEOUT_S: "30"
 
 packages:
   # wifi: !include common/wifi.yml
@@ -16,20 +26,20 @@ packages:
   ota: !include common/ota.yml
   # mqtt: !include common/mqtt.yml
   logger: !include common/logger.yml
-  # time: !include common/time.yml
+  time: !include common/time.yml
   web_server: !include common/webserver.yml
 
 
 # dashboard_import:
 #   package_import_url: github://esphome/bluetooth-proxies/olimex-esp32-poe-iso.yaml@main
 
-esp32_ble_tracker:
-  scan_parameters:
-    interval: 1100ms
-    window: 1100ms
-    active: true
+# esp32_ble_tracker:
+#   scan_parameters:
+#     interval: 1100ms
+#     window: 1100ms
+#     active: true
 
-bluetooth_proxy:
+# bluetooth_proxy:  # Disabled: causes ~13s BLE init blocking WDT in esp32_ble::ble_setup_()
 
 i2c:
   sda: 13
@@ -44,20 +54,18 @@ globals:
     restore_value: true
     initial_value: 'true'
 
-# Load RooDe - people counter component using vlx53l1x sensor
-# https://github.com/Lyr3x/Roode
+# Local component overrides (ESP-IDF compatible VL53L1X + Roode fork)
 external_components:
-  refresh: always
-  source:
-    type: git
-    url: https://github.com/Lyr3x/Roode
-    ref: master
+  - source:
+      type: local
+      path: components
 
 # vl53l1x time of flight sensor from ST
 # datasheet: https://www.st.com/resource/en/datasheet/vl53l1x.pdf
 # VL53L1X sensor configuration is separate from Roode people counting algorithm
 # detailed docs here: https://github.com/Lyr3x/Roode#platform-setup
 vl53l1x:
+  # xshut: GPIO33
   calibration:
     ranging: auto
 
@@ -164,7 +172,7 @@ binary_sensor:
     name: "touchWallLivingroom"
     pin:
       pcf8574: pcf8574_1
-      number: 0
+      number: 1
       mode:
         input: True
       inverted: False
@@ -189,7 +197,7 @@ binary_sensor:
     name: "touchWallStudy"
     pin:
       pcf8574: pcf8574_1
-      number: 1
+      number: 0
       mode:
         input: True
       inverted: False
