@@ -2,12 +2,17 @@
 
 namespace esphome {
 namespace roode {
+
+static const char *const TAG = "Roode";
+static const char *const SETUP = "Setup";
+static const char *const CALIBRATION = "Sensor Calibration";
+
 void Roode::dump_config() {
   ESP_LOGCONFIG(TAG, "Roode:");
   ESP_LOGCONFIG(TAG, "  Sample size: %d", samples);
   LOG_UPDATE_INTERVAL(this);
-  entry->dump_config();
-  exit->dump_config();
+  entry.dump_config();
+  exit.dump_config();
 }
 
 void Roode::setup() {
@@ -29,10 +34,10 @@ void Roode::setup() {
 
 void Roode::update() {
   if (distance_entry != nullptr) {
-    distance_entry->publish_state(entry->getDistance());
+    distance_entry->publish_state(entry.getDistance());
   }
   if (distance_exit != nullptr) {
-    distance_exit->publish_state(exit->getDistance());
+    distance_exit->publish_state(exit.getDistance());
   }
 }
 
@@ -40,13 +45,12 @@ void Roode::loop() {
   App.feed_wdt();
   bool fresh = this->current_zone->readDistance(distanceSensor);
   if (!fresh) {
-    // Sensor not ready yet — come back next loop() iteration.
     return;
   }
   this->sensor_status = this->current_zone->sensor_status;
   path_tracking(this->current_zone);
   handle_sensor_status();
-  this->current_zone = this->current_zone == this->entry ? this->exit : this->entry;
+  this->current_zone = this->current_zone == &this->entry ? &this->exit : &this->entry;
 }
 
 bool Roode::handle_sensor_status() {
@@ -75,9 +79,7 @@ void Roode::path_tracking(Zone *zone) {
   int AllZonesCurrentStatus = 0;
   int AnEventHasOccured = 0;
 
-  // PathTrack algorithm
-  if (zone->getMinDistance() < zone->threshold->max && zone->getMinDistance() > zone->threshold->min) {
-    // Someone is in the sensing area
+  if (zone->getMinDistance() < zone->threshold.max && zone->getMinDistance() > zone->threshold.min) {
     CurrentZoneStatus = SOMEONE;
     if (presence_sensor != nullptr) {
       presence_sensor->publish_state(true);
@@ -85,64 +87,48 @@ void Roode::path_tracking(Zone *zone) {
   }
 
   // left zone
-  if (zone == (this->invert_direction_ ? this->exit : this->entry)) {
+  if (zone == (this->invert_direction_ ? &this->exit : &this->entry)) {
     if (CurrentZoneStatus != left_previous_status_) {
-      // event in left zone has occured
       AnEventHasOccured = 1;
-
       if (CurrentZoneStatus == SOMEONE) {
         AllZonesCurrentStatus += 1;
       }
-      // need to check right zone as well ...
       if (right_previous_status_ == SOMEONE) {
-        // event in right zone has occured
         AllZonesCurrentStatus += 2;
       }
-      // remember for next time
       left_previous_status_ = CurrentZoneStatus;
     }
   }
   // right zone
   else {
     if (CurrentZoneStatus != right_previous_status_) {
-      // event in right zone has occured
       AnEventHasOccured = 1;
       if (CurrentZoneStatus == SOMEONE) {
         AllZonesCurrentStatus += 2;
       }
-      // need to check left zone as well ...
       if (left_previous_status_ == SOMEONE) {
-        // event in left zone has occured
         AllZonesCurrentStatus += 1;
       }
-      // remember for next time
       right_previous_status_ = CurrentZoneStatus;
     }
   }
 
-  // if an event has occured
   if (AnEventHasOccured) {
     ESP_LOGD(TAG, "Event has occured, AllZonesCurrentStatus: %d", AllZonesCurrentStatus);
     if (path_track_filling_size_ < 4) {
       path_track_filling_size_++;
     }
 
-    // if nobody anywhere lets check if an exit or entry has happened
     if ((left_previous_status_ == NOBODY) && (right_previous_status_ == NOBODY)) {
       ESP_LOGD(TAG, "Nobody anywhere, AllZonesCurrentStatus: %d", AllZonesCurrentStatus);
-      // check exit or entry only if path_track_filling_size_ is 4 (for example 0 1
-      // 3 2) and last event is 0 (nobobdy anywhere)
       if (path_track_filling_size_ == 4) {
         if ((path_track_[1] == 1) && (path_track_[2] == 3) && (path_track_[3] == 2)) {
-          // This an exit
           ESP_LOGI("Roode pathTracking", "Exit detected.");
-
           this->updateCounter(-1);
           if (entry_exit_event_sensor != nullptr) {
             entry_exit_event_sensor->publish_state("Exit");
           }
         } else if ((path_track_[1] == 2) && (path_track_[2] == 3) && (path_track_[3] == 1)) {
-          // This an entry
           ESP_LOGI("Roode pathTracking", "Entry detected.");
           this->updateCounter(1);
           if (entry_exit_event_sensor != nullptr) {
@@ -150,19 +136,19 @@ void Roode::path_tracking(Zone *zone) {
           }
         }
       }
-
       path_track_filling_size_ = 1;
     } else {
       path_track_[path_track_filling_size_ - 1] = AllZonesCurrentStatus;
     }
   }
+
   if (presence_sensor != nullptr) {
     if (CurrentZoneStatus == NOBODY && left_previous_status_ == NOBODY && right_previous_status_ == NOBODY) {
-      // nobody is in the sensing area
       presence_sensor->publish_state(false);
     }
   }
 }
+
 void Roode::updateCounter(int delta) {
   if (this->people_counter == nullptr) {
     return;
@@ -173,6 +159,7 @@ void Roode::updateCounter(int delta) {
   call.set_value(next);
   call.perform();
 }
+
 void Roode::recalibration() {
   reset_path_tracking();
   calibrate_zones();
@@ -185,12 +172,10 @@ void Roode::reset_path_tracking() {
   right_previous_status_ = NOBODY;
 }
 
-const RangingMode *Roode::determine_raning_mode(uint16_t average_entry_zone_distance,
-                                                uint16_t average_exit_zone_distance) {
-  uint16_t min = average_entry_zone_distance < average_exit_zone_distance ? average_entry_zone_distance
-                                                                          : average_exit_zone_distance;
-  uint16_t max = average_entry_zone_distance > average_exit_zone_distance ? average_entry_zone_distance
-                                                                          : average_exit_zone_distance;
+const RangingMode *Roode::determine_ranging_mode(uint16_t average_entry_zone_distance,
+                                                 uint16_t average_exit_zone_distance) {
+  uint16_t min = std::min(average_entry_zone_distance, average_exit_zone_distance);
+  uint16_t max = std::max(average_entry_zone_distance, average_exit_zone_distance);
   if (min <= short_distance_threshold) {
     return Ranging::Short;
   }
@@ -209,19 +194,18 @@ const RangingMode *Roode::determine_raning_mode(uint16_t average_entry_zone_dist
 void Roode::calibrate_zones() {
   ESP_LOGI(SETUP, "Calibrating sensor zones");
 
-  entry->reset_roi(orientation_ == Parallel ? 167 : 195);
-  exit->reset_roi(orientation_ == Parallel ? 231 : 60);
+  entry.reset_roi(orientation_ == Parallel ? 167 : 195);
+  exit.reset_roi(orientation_ == Parallel ? 231 : 60);
 
   calibrateDistance();
 
-  entry->roi_calibration(entry->threshold->idle, exit->threshold->idle, orientation_);
-  entry->calibrateThreshold(distanceSensor, number_attempts);
-  exit->roi_calibration(entry->threshold->idle, exit->threshold->idle, orientation_);
-  exit->calibrateThreshold(distanceSensor, number_attempts);
+  entry.roi_calibration(entry.threshold.idle, exit.threshold.idle, orientation_);
+  entry.calibrateThreshold(distanceSensor, number_attempts);
+  exit.roi_calibration(entry.threshold.idle, exit.threshold.idle, orientation_);
+  exit.calibrateThreshold(distanceSensor, number_attempts);
 
-  publish_sensor_configuration(entry, exit, true);
   App.feed_wdt();
-  publish_sensor_configuration(entry, exit, false);
+  publish_sensor_configuration(entry, exit);
   ESP_LOGI(SETUP, "Finished calibrating sensor zones");
 }
 
@@ -229,49 +213,44 @@ void Roode::calibrateDistance() {
   auto *const initial = distanceSensor->get_ranging_mode_override().value_or(Ranging::Longest);
   distanceSensor->set_ranging_mode(initial);
 
-  entry->calibrateThreshold(distanceSensor, number_attempts);
-  exit->calibrateThreshold(distanceSensor, number_attempts);
+  entry.calibrateThreshold(distanceSensor, number_attempts);
+  exit.calibrateThreshold(distanceSensor, number_attempts);
 
   if (distanceSensor->get_ranging_mode_override().has_value()) {
     return;
   }
-  auto *mode = determine_raning_mode(entry->threshold->idle, exit->threshold->idle);
+  auto *mode = determine_ranging_mode(entry.threshold.idle, exit.threshold.idle);
   if (mode != initial) {
     distanceSensor->set_ranging_mode(mode);
   }
 }
 
-void Roode::publish_sensor_configuration(Zone *entry, Zone *exit, bool isMax) {
-  if (isMax) {
-    if (max_threshold_entry_sensor != nullptr) {
-      max_threshold_entry_sensor->publish_state(entry->threshold->max);
-    }
-
-    if (max_threshold_exit_sensor != nullptr) {
-      max_threshold_exit_sensor->publish_state(exit->threshold->max);
-    }
-  } else {
-    if (min_threshold_entry_sensor != nullptr) {
-      min_threshold_entry_sensor->publish_state(entry->threshold->min);
-    }
-    if (min_threshold_exit_sensor != nullptr) {
-      min_threshold_exit_sensor->publish_state(exit->threshold->min);
-    }
+void Roode::publish_sensor_configuration(Zone &entry, Zone &exit) {
+  if (max_threshold_entry_sensor != nullptr) {
+    max_threshold_entry_sensor->publish_state(entry.threshold.max);
   }
-
+  if (max_threshold_exit_sensor != nullptr) {
+    max_threshold_exit_sensor->publish_state(exit.threshold.max);
+  }
+  if (min_threshold_entry_sensor != nullptr) {
+    min_threshold_entry_sensor->publish_state(entry.threshold.min);
+  }
+  if (min_threshold_exit_sensor != nullptr) {
+    min_threshold_exit_sensor->publish_state(exit.threshold.min);
+  }
   if (entry_roi_height_sensor != nullptr) {
-    entry_roi_height_sensor->publish_state(entry->roi->height);
+    entry_roi_height_sensor->publish_state(entry.roi.height);
   }
   if (entry_roi_width_sensor != nullptr) {
-    entry_roi_width_sensor->publish_state(entry->roi->width);
+    entry_roi_width_sensor->publish_state(entry.roi.width);
   }
-
   if (exit_roi_height_sensor != nullptr) {
-    exit_roi_height_sensor->publish_state(exit->roi->height);
+    exit_roi_height_sensor->publish_state(exit.roi.height);
   }
   if (exit_roi_width_sensor != nullptr) {
-    exit_roi_width_sensor->publish_state(exit->roi->width);
+    exit_roi_width_sensor->publish_state(exit.roi.width);
   }
 }
+
 }  // namespace roode
 }  // namespace esphome

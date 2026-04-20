@@ -126,12 +126,12 @@ async def to_code(config: Dict):
 
 def setup_zone(name: str, config: Dict, roode: cg.Pvariable):
     zone_config = config[CONF_ZONES][name]
-    zone_var = cg.MockObj(f"{roode}->{name}", "->")
+    zone_var = cg.MockObj(f"{roode}->{name}", ".")
 
-    roi_var = cg.MockObj(f"{zone_var}->roi_override", "->")
+    roi_var = cg.MockObj(f"{zone_var}.roi_override", ".")
     setup_roi(roi_var, zone_config.get(CONF_ROI, {}), config.get(CONF_ROI, {}))
 
-    threshold_var = cg.MockObj(f"{zone_var}->threshold", "->")
+    threshold_var = cg.MockObj(f"{zone_var}.threshold", ".")
     setup_thresholds(
         threshold_var,
         zone_config.get(CONF_DETECTION_THRESHOLDS, {}),
