@@ -65,8 +65,8 @@ external_components:
 # VL53L1X sensor configuration is separate from Roode people counting algorithm
 # detailed docs here: https://github.com/Lyr3x/Roode#platform-setup
 vl53l1x:
-  pins:
-    interrupt: GPIO33
+  # pins:
+  #   interrupt: GPIO33  # wire VL53L1X INT pad to GPIO33 to enable fast path
   calibration:
     ranging: auto
 
