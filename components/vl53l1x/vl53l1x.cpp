@@ -57,6 +57,13 @@ void VL53L1X::setup() {
     }
   }
 
+  if (this->interrupt_pin.has_value()) {
+    auto *pin = this->interrupt_pin.value();
+    pin->setup();
+    pin->pin_mode(gpio::FLAG_INPUT | gpio::FLAG_PULLUP);
+    ESP_LOGI(TAG, "Interrupt pin configured (active LOW)");
+  }
+
   ESP_LOGI(TAG, "Setup complete");
 }
 
@@ -219,13 +226,39 @@ optional<uint16_t> VL53L1X::read_distance(ROI *roi, VL53L1_Error &status) {
     return {};
   }
 
-  uint8_t dataReady = false;
-  status = this->sensor.CheckForDataReady(&dataReady);
-  if (status != VL53L1_ERROR_NONE) {
-    ESP_LOGE(TAG, "Failed to check if data is ready, error code: %d", status);
-    this->sensor.StopRanging();
-    this->ranging_active_ = false;
-    return {};
+  bool dataReady = false;
+  if (this->interrupt_pin.has_value()) {
+    // INT is open-drain active-LOW: LOW = data ready, no I2C needed.
+    // If the pin hasn't fired after 2x the expected measurement window,
+    // the wire is likely not connected — fall back to I2C polling.
+    uint32_t elapsed = millis() - this->ranging_start_time_;
+    uint32_t expected_ms = this->ranging_mode != nullptr
+                               ? (uint32_t)(this->ranging_mode->delay_between_measurements) * 2
+                               : 500;
+    if (this->interrupt_pin.value()->digital_read() == 0) {
+      dataReady = true;
+    } else if (elapsed > expected_ms) {
+      ESP_LOGW(TAG, "INT pin did not fire after %dms — falling back to I2C poll (wire connected?)", elapsed);
+      uint8_t ready = false;
+      status = this->sensor.CheckForDataReady(&ready);
+      if (status != VL53L1_ERROR_NONE) {
+        ESP_LOGE(TAG, "Failed to check if data is ready, error code: %d", status);
+        this->sensor.StopRanging();
+        this->ranging_active_ = false;
+        return {};
+      }
+      dataReady = ready;
+    }
+  } else {
+    uint8_t ready = false;
+    status = this->sensor.CheckForDataReady(&ready);
+    if (status != VL53L1_ERROR_NONE) {
+      ESP_LOGE(TAG, "Failed to check if data is ready, error code: %d", status);
+      this->sensor.StopRanging();
+      this->ranging_active_ = false;
+      return {};
+    }
+    dataReady = ready;
   }
   if (!dataReady) {
     return {};  // Not ready yet — caller will retry next loop()
