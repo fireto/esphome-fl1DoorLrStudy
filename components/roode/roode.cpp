@@ -78,7 +78,8 @@ void Roode::loop() {
 }
 
 bool Roode::handle_sensor_status() {
-  const bool error = (sensor_status < 28 && sensor_status != VL53L1_ERROR_NONE);
+  // Codes -1..-27 are hard errors; -28..-40 are warnings that still yield a valid reading.
+  const bool error = (sensor_status != VL53L1_ERROR_NONE && sensor_status > -28);
   if (error) {
     ESP_LOGE(TAG, "Ranging failed with an error. status: %d", sensor_status);
     if (status_sensor != nullptr) {
@@ -178,8 +179,8 @@ void Roode::path_tracking(Zone *zone) {
     }
   }
 
-  if (presence_sensor != nullptr) {
-    if (CurrentZoneStatus == NOBODY && left_previous_status_ == NOBODY && right_previous_status_ == NOBODY) {
+  if (presence_sensor != nullptr && presence_sensor->state) {
+    if (left_previous_status_ == NOBODY && right_previous_status_ == NOBODY) {
       presence_sensor->publish_state(false);
     }
   }

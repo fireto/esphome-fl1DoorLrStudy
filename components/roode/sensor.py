@@ -25,7 +25,7 @@ CONF_ROI_HEIGHT_exit = "roi_height_exit"
 CONF_ROI_WIDTH_exit = "roi_width_exit"
 SENSOR_STATUS = "sensor_status"
 
-CONFIG_SCHEMA = sensor.sensor_schema().extend(
+CONFIG_SCHEMA = cv.Schema(
     {
         cv.Optional(CONF_DISTANCE_entry): sensor.sensor_schema(
             icon=ICON_RULER,

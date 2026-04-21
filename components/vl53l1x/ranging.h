@@ -18,7 +18,7 @@ namespace Ranging {
 // NOLINTBEGIN(cert-err58-cpp)
 // inline ensures one shared instance (and address) across all translation units,
 // so pointer comparisons like `mode != initial` work correctly.
-__attribute__((unused)) inline const RangingMode *Shortest = new RangingMode("Shortest", 15, Short);
+__attribute__((unused)) inline const RangingMode *Shortest = new RangingMode("Shortest", 15, EDistanceMode::Short);
 __attribute__((unused)) inline const RangingMode *Short = new RangingMode("Short", 20);
 __attribute__((unused)) inline const RangingMode *Medium = new RangingMode("Medium", 33);
 __attribute__((unused)) inline const RangingMode *Long = new RangingMode("Long", 50);

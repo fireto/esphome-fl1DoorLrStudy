@@ -9,10 +9,11 @@
 #include "orientation.h"
 
 using TofSensor = esphome::vl53l1x::VL53L1X;
-using esphome::vl53l1x::ROI;
 
 namespace esphome {
 namespace roode {
+
+using vl53l1x::ROI;
 
 struct Threshold {
   uint16_t idle{0};

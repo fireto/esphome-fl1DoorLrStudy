@@ -66,18 +66,24 @@ void Zone::calibrateThreshold(TofSensor *distanceSensor, int number_attempts) {
   // Clear calibration readings so live tracking starts with a clean sample buffer.
   samples.clear();
 
+  auto pct = [](uint16_t part, uint16_t whole) -> int { return whole > 0 ? (part * 100) / whole : 0; };
   ESP_LOGI(CALIBRATION, "Calibrated threshold for zone. zoneId: %d, idle: %d, min: %d (%d%%), max: %d (%d%%)", id,
-           threshold.idle, threshold.min,
-           threshold.min_percentage.value_or((threshold.min * 100) / threshold.idle), threshold.max,
-           threshold.max_percentage.value_or((threshold.max * 100) / threshold.idle));
+           threshold.idle, threshold.min, threshold.min_percentage.value_or(pct(threshold.min, threshold.idle)),
+           threshold.max, threshold.max_percentage.value_or(pct(threshold.max, threshold.idle)));
 }
 
 void Zone::roi_calibration(uint16_t entry_threshold, uint16_t exit_threshold, Orientation orientation) {
   // Empirical formula: ROI size scales with distance so the sensor FOV covers the
   // doorway regardless of mounting height. Constants (0.15, 0.34) are VL53L1X
   // optics parameters; result is clamped to [4,8] SPAD columns.
-  int function_of_the_distance = 16 * (1 - (0.15 * 2) / (0.34 * (std::min(entry_threshold, exit_threshold) / 1000)));
-  int ROI_size = std::min(8, std::max(4, function_of_the_distance));
+  uint16_t min_threshold = std::min(entry_threshold, exit_threshold);
+  int ROI_size;
+  if (min_threshold == 0) {
+    ROI_size = 6;  // fallback when calibration produced no valid distance
+  } else {
+    int f = 16 * (1 - (0.15 * 2) / (0.34 * (min_threshold / 1000.0)));
+    ROI_size = std::min(8, std::max(4, f));
+  }
   this->roi.width = this->roi_override.width ?: ROI_size;
   this->roi.height = this->roi_override.height ?: ROI_size * 2;
   if (this->roi_override.center) {
