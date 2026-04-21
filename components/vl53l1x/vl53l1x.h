@@ -13,7 +13,6 @@
 
 namespace esphome {
 namespace vl53l1x {
-static const char *const TAG = "VL53L1X";
 
 /**
  * A wrapper for the VL53L1X, Time-of-Flight (ToF), laser-ranging sensor.
@@ -39,15 +38,15 @@ class VL53L1X : public i2c::I2CDevice, public Component {
 
  protected:
   VL53L1X_ULD sensor;
-  optional<GPIOPin *> xshut_pin{};
-  optional<InternalGPIOPin *> interrupt_pin{};
-  const RangingMode * ranging_mode{};
+  GPIOPin *xshut_pin{nullptr};
+  InternalGPIOPin *interrupt_pin{nullptr};
+  const RangingMode *ranging_mode{};
   /** Mode from user config, which can be get/set independently of current mode */
   optional<const RangingMode *> ranging_mode_override{};
   optional<int16_t> offset{};
   optional<uint16_t> xtalk{};
   uint16_t timeout{};
-  ROI *last_roi{};
+  optional<ROI> last_roi{};
 
   VL53L1_Error init();
   VL53L1_Error wait_for_boot();

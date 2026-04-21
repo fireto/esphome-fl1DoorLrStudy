@@ -40,6 +40,7 @@ AUTO_LOAD = ["vl53l1x", "sensor", "binary_sensor", "text_sensor", "number", "but
 MULTI_CONF = True
 
 CONF_ROODE_ID = "roode_id"
+CONF_CALIBRATION_ATTEMPTS = "calibration_attempts"
 
 roode_ns = cg.esphome_ns.namespace("roode")
 Roode = roode_ns.class_("Roode", cg.PollingComponent)
@@ -97,6 +98,7 @@ CONFIG_SCHEMA = cv.Schema(
         cv.GenerateID(CONF_SENSOR): cv.use_id(VL53L1X),
         cv.Optional(CONF_ORIENTATION, default="parallel"): cv.enum(ORIENTATION_VALUES),
         cv.Optional(CONF_SAMPLING, default=2): cv.All(cv.uint8_t, cv.Range(min=1)),
+        cv.Optional(CONF_CALIBRATION_ATTEMPTS, default=20): cv.All(cv.positive_int, cv.Range(min=1, max=100)),
         cv.Optional(CONF_ROI, default={}): ROI_SCHEMA,
         cv.Optional(CONF_DETECTION_THRESHOLDS, default={}): THRESHOLDS_SCHEMA,
         cv.Optional(CONF_ZONES, default={}): NullableSchema(
@@ -119,6 +121,7 @@ async def to_code(config: Dict):
 
     cg.add(roode.set_orientation(config[CONF_ORIENTATION]))
     cg.add(roode.set_sampling_size(config[CONF_SAMPLING]))
+    cg.add(roode.set_number_attempts(config[CONF_CALIBRATION_ATTEMPTS]))
     cg.add(roode.set_invert_direction(config[CONF_ZONES][CONF_INVERT]))
     setup_zone(CONF_ENTRY_ZONE, config, roode)
     setup_zone(CONF_EXIT_ZONE, config, roode)

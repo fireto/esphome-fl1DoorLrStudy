@@ -40,6 +40,7 @@ class Roode : public PollingComponent {
     entry.set_max_samples(size);
     exit.set_max_samples(size);
   }
+  void set_number_attempts(int n) { this->number_attempts = n; }
   void set_distance_entry(sensor::Sensor *s) { distance_entry = s; }
   void set_distance_exit(sensor::Sensor *s) { distance_exit = s; }
   void set_people_counter(number::Number *counter) { this->people_counter = counter; }
@@ -93,6 +94,7 @@ class Roode : public PollingComponent {
   uint8_t samples{2};
   bool invert_direction_{false};
   int number_attempts{20};
+  Zone *left_zone_{&entry};
   int path_track_[4]{0, 0, 0, 0};
   int path_track_filling_size_{1};
   int left_previous_status_{NOBODY};

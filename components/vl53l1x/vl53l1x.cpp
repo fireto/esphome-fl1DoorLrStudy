@@ -3,6 +3,8 @@
 namespace esphome {
 namespace vl53l1x {
 
+static const char *const TAG = "VL53L1X";
+
 void VL53L1X::dump_config() {
   ESP_LOGCONFIG(TAG, "VL53L1X:");
   LOG_I2C_DEVICE(this);
@@ -15,11 +17,11 @@ void VL53L1X::dump_config() {
   if (xtalk.has_value()) {
     ESP_LOGCONFIG(TAG, "  XTalk: %dcps", this->xtalk.value());
   }
-  if (this->interrupt_pin.has_value()) {
-    LOG_PIN("  Interrupt Pin: ", this->interrupt_pin.value());
+  if (this->interrupt_pin != nullptr) {
+    LOG_PIN("  Interrupt Pin: ", this->interrupt_pin);
   }
-  if (this->xshut_pin.has_value()) {
-    LOG_PIN("  XShut Pin: ", this->xshut_pin.value());
+  if (this->xshut_pin != nullptr) {
+    LOG_PIN("  XShut Pin: ", this->xshut_pin);
   }
 }
 
@@ -57,10 +59,9 @@ void VL53L1X::setup() {
     }
   }
 
-  if (this->interrupt_pin.has_value()) {
-    auto *pin = this->interrupt_pin.value();
-    pin->setup();
-    pin->pin_mode(gpio::FLAG_INPUT | gpio::FLAG_PULLUP);
+  if (this->interrupt_pin != nullptr) {
+    this->interrupt_pin->setup();
+    this->interrupt_pin->pin_mode(gpio::FLAG_INPUT | gpio::FLAG_PULLUP);
     ESP_LOGI(TAG, "Interrupt pin configured (active LOW)");
   }
 
@@ -186,14 +187,14 @@ optional<uint16_t> VL53L1X::read_distance(ROI *roi, VL53L1_Error &status) {
   }
 
   // If ROI changed while ranging was active on the previous zone, abort it.
-  if (this->ranging_active_ && (this->last_roi == nullptr || *roi != *this->last_roi)) {
+  if (this->ranging_active_ && (!this->last_roi.has_value() || *roi != this->last_roi.value())) {
     this->sensor.StopRanging();
     this->ranging_active_ = false;
   }
 
   // Phase 1: start ranging (returns {} — caller must call again next loop()).
   if (!this->ranging_active_) {
-    if (this->last_roi == nullptr || *roi != *this->last_roi) {
+    if (!this->last_roi.has_value() || *roi != this->last_roi.value()) {
       ESP_LOGVV(TAG, "Setting new ROI: { width: %d, height: %d, center: %d }", roi->width, roi->height, roi->center);
       status = this->sensor.SetROI(roi->width, roi->height);
       if (status != VL53L1_ERROR_NONE) {
@@ -205,7 +206,7 @@ optional<uint16_t> VL53L1X::read_distance(ROI *roi, VL53L1_Error &status) {
         ESP_LOGE(TAG, "Could not set ROI center, error code: %d", status);
         return {};
       }
-      this->last_roi = roi;
+      this->last_roi = *roi;
     }
     status = this->sensor.StartRanging();
     if (status != VL53L1_ERROR_NONE) {
@@ -227,7 +228,7 @@ optional<uint16_t> VL53L1X::read_distance(ROI *roi, VL53L1_Error &status) {
   }
 
   bool dataReady = false;
-  if (this->interrupt_pin.has_value()) {
+  if (this->interrupt_pin != nullptr) {
     // INT is open-drain active-LOW: LOW = data ready, no I2C needed.
     // If the pin hasn't fired after 2x the expected measurement window,
     // the wire is likely not connected — fall back to I2C polling.
@@ -235,7 +236,7 @@ optional<uint16_t> VL53L1X::read_distance(ROI *roi, VL53L1_Error &status) {
     uint32_t expected_ms = this->ranging_mode != nullptr
                                ? (uint32_t)(this->ranging_mode->delay_between_measurements) * 2
                                : 500;
-    if (this->interrupt_pin.value()->digital_read() == 0) {
+    if (this->interrupt_pin->digital_read() == 0) {
       dataReady = true;
     } else if (elapsed > expected_ms) {
       ESP_LOGW(TAG, "INT pin did not fire after %dms — falling back to I2C poll (wire connected?)", elapsed);

@@ -10,9 +10,10 @@ static const char *const CALIBRATION = "Zone calibration";
 void Zone::dump_config() const {
   ESP_LOGCONFIG(TAG, "   %s", id == 0U ? "Entry" : "Exit");
   ESP_LOGCONFIG(TAG, "     ROI: { width: %d, height: %d, center: %d }", roi.width, roi.height, roi.center);
+  auto pct = [](uint16_t part, uint16_t whole) -> int { return whole > 0 ? (part * 100) / whole : 0; };
   ESP_LOGCONFIG(TAG, "     Threshold: { min: %dmm (%d%%), max: %dmm (%d%%), idle: %dmm }", threshold.min,
-                threshold.min_percentage.value_or((threshold.min * 100) / threshold.idle), threshold.max,
-                threshold.max_percentage.value_or((threshold.max * 100) / threshold.idle), threshold.idle);
+                threshold.min_percentage.value_or(pct(threshold.min, threshold.idle)), threshold.max,
+                threshold.max_percentage.value_or(pct(threshold.max, threshold.idle)), threshold.idle);
 }
 
 bool Zone::readDistance(TofSensor *distanceSensor) {

@@ -28,6 +28,7 @@ void Roode::setup() {
     return;
   }
 
+  left_zone_ = invert_direction_ ? &exit : &entry;
   reset_path_tracking();
   calibrate_zones();
 }
@@ -48,30 +49,28 @@ void Roode::loop() {
     return;
   }
   this->sensor_status = this->current_zone->sensor_status;
-  path_tracking(this->current_zone);
-  handle_sensor_status();
+  if (handle_sensor_status()) {
+    path_tracking(this->current_zone);
+  }
   this->current_zone = this->current_zone == &this->entry ? &this->exit : &this->entry;
 }
 
 bool Roode::handle_sensor_status() {
-  bool check_status = false;
-  if (last_sensor_status != sensor_status && sensor_status == VL53L1_ERROR_NONE) {
-    if (status_sensor != nullptr) {
-      status_sensor->publish_state(sensor_status);
-    }
-    check_status = true;
-  }
-  if (sensor_status < 28 && sensor_status != VL53L1_ERROR_NONE) {
+  const bool error = (sensor_status < 28 && sensor_status != VL53L1_ERROR_NONE);
+  if (error) {
     ESP_LOGE(TAG, "Ranging failed with an error. status: %d", sensor_status);
     if (status_sensor != nullptr) {
       status_sensor->publish_state(sensor_status);
     }
-    check_status = false;
+  } else if (last_sensor_status != VL53L1_ERROR_NONE) {
+    // Recovery: transition from error back to OK
+    if (status_sensor != nullptr) {
+      status_sensor->publish_state(sensor_status);
+    }
   }
-
   last_sensor_status = sensor_status;
   sensor_status = VL53L1_ERROR_NONE;
-  return check_status;
+  return !error;
 }
 
 void Roode::path_tracking(Zone *zone) {
@@ -83,13 +82,14 @@ void Roode::path_tracking(Zone *zone) {
   // should trigger SOMEONE, so min is more reliable than last or average distance.
   if (zone->getMinDistance() < zone->threshold.max && zone->getMinDistance() > zone->threshold.min) {
     CurrentZoneStatus = SOMEONE;
-    if (presence_sensor != nullptr) {
+    // Only publish true on the NOBODY→SOMEONE transition, not every frame.
+    if (presence_sensor != nullptr && left_previous_status_ == NOBODY && right_previous_status_ == NOBODY) {
       presence_sensor->publish_state(true);
     }
   }
 
   // left zone
-  if (zone == (this->invert_direction_ ? &this->exit : &this->entry)) {
+  if (zone == this->left_zone_) {
     if (CurrentZoneStatus != left_previous_status_) {
       AnEventHasOccured = 1;
       if (CurrentZoneStatus == SOMEONE) {

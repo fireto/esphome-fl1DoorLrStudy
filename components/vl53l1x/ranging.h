@@ -16,12 +16,14 @@ struct RangingMode {
 
 namespace Ranging {
 // NOLINTBEGIN(cert-err58-cpp)
-__attribute__((unused)) static const RangingMode *Shortest = new RangingMode("Shortest", 15, Short);
-__attribute__((unused)) static const RangingMode *Short = new RangingMode("Short", 20);
-__attribute__((unused)) static const RangingMode *Medium = new RangingMode("Medium", 33);
-__attribute__((unused)) static const RangingMode *Long = new RangingMode("Long", 50);
-__attribute__((unused)) static const RangingMode *Longer = new RangingMode("Longer", 100);
-__attribute__((unused)) static const RangingMode *Longest = new RangingMode("Longest", 200);
+// inline ensures one shared instance (and address) across all translation units,
+// so pointer comparisons like `mode != initial` work correctly.
+__attribute__((unused)) inline const RangingMode *Shortest = new RangingMode("Shortest", 15, Short);
+__attribute__((unused)) inline const RangingMode *Short = new RangingMode("Short", 20);
+__attribute__((unused)) inline const RangingMode *Medium = new RangingMode("Medium", 33);
+__attribute__((unused)) inline const RangingMode *Long = new RangingMode("Long", 50);
+__attribute__((unused)) inline const RangingMode *Longer = new RangingMode("Longer", 100);
+__attribute__((unused)) inline const RangingMode *Longest = new RangingMode("Longest", 200);
 // NOLINTEND(cert-err58-cpp)
 }  // namespace Ranging
 
