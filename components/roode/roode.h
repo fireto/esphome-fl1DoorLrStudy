@@ -52,6 +52,7 @@ class Roode : public PollingComponent {
   void set_exit_roi_height_sensor(sensor::Sensor *s) { exit_roi_height_sensor = s; }
   void set_exit_roi_width_sensor(sensor::Sensor *s) { exit_roi_width_sensor = s; }
   void set_sensor_status_sensor(sensor::Sensor *s) { status_sensor = s; }
+  void set_sensor_status_text_sensor(text_sensor::TextSensor *s) { status_text_sensor_ = s; }
   void set_presence_sensor_binary_sensor(binary_sensor::BinarySensor *s) { presence_sensor = s; }
   void set_version_text_sensor(text_sensor::TextSensor *s) { version_sensor = s; }
   void set_entry_exit_event_text_sensor(text_sensor::TextSensor *s) { entry_exit_event_sensor = s; }
@@ -75,6 +76,7 @@ class Roode : public PollingComponent {
   sensor::Sensor *entry_roi_height_sensor{};
   sensor::Sensor *entry_roi_width_sensor{};
   sensor::Sensor *status_sensor{};
+  text_sensor::TextSensor *status_text_sensor_{};
   binary_sensor::BinarySensor *presence_sensor{};
   text_sensor::TextSensor *version_sensor{};
   text_sensor::TextSensor *entry_exit_event_sensor{};

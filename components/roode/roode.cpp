@@ -7,6 +7,28 @@ static const char *const TAG = "Roode";
 static const char *const SETUP = "Setup";
 static const char *const CALIBRATION = "Sensor Calibration";
 
+static const char *vl53l1_status_str(VL53L1_Error code) {
+  switch (code) {
+    case 0:   return "OK";
+    case -1:  return "CALIBRATION_WARNING";
+    case -2:  return "MIN_CLIPPED";
+    case -3:  return "UNDEFINED";
+    case -4:  return "INVALID_PARAMS";
+    case -5:  return "NOT_SUPPORTED";
+    case -6:  return "RANGE_ERROR";
+    case -7:  return "TIME_OUT";
+    case -8:  return "MODE_NOT_SUPPORTED";
+    case -9:  return "BUFFER_TOO_SMALL";
+    case -10: return "COMMS_BUFFER_TOO_SMALL";
+    case -11: return "GPIO_NOT_EXISTING";
+    case -12: return "GPIO_NOT_SUPPORTED";
+    case -13: return "CONTROL_INTERFACE";
+    case -14: return "INVALID_COMMAND";
+    case -15: return "DIVISION_BY_ZERO";
+    default:  return "UNKNOWN";
+  }
+}
+
 void Roode::dump_config() {
   ESP_LOGCONFIG(TAG, "Roode:");
   ESP_LOGCONFIG(TAG, "  Sample size: %d", samples);
@@ -62,10 +84,16 @@ bool Roode::handle_sensor_status() {
     if (status_sensor != nullptr) {
       status_sensor->publish_state(sensor_status);
     }
+    if (status_text_sensor_ != nullptr) {
+      status_text_sensor_->publish_state(vl53l1_status_str(sensor_status));
+    }
   } else if (last_sensor_status != VL53L1_ERROR_NONE) {
     // Recovery: transition from error back to OK
     if (status_sensor != nullptr) {
       status_sensor->publish_state(sensor_status);
+    }
+    if (status_text_sensor_ != nullptr) {
+      status_text_sensor_->publish_state(vl53l1_status_str(VL53L1_ERROR_NONE));
     }
   }
   last_sensor_status = sensor_status;
