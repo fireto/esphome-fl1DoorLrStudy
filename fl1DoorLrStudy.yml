@@ -54,11 +54,12 @@ globals:
     restore_value: true
     initial_value: 'true'
 
-# Local component overrides (ESP-IDF compatible VL53L1X + Roode fork)
 external_components:
   - source:
-      type: local
-      path: components
+      type: git
+      url: https://github.com/fireto/esphome-fl1DoorLrStudy
+      ref: main
+    components: [vl53l1x, roode, persisted_number]
 
 # vl53l1x time of flight sensor from ST
 # datasheet: https://www.st.com/resource/en/datasheet/vl53l1x.pdf

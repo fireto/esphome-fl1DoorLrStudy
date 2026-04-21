@@ -9,3 +9,5 @@
 **/platformio.ini
 /secrets.yaml
 common/secrets.yaml
+**/__pycache__/
+*.log

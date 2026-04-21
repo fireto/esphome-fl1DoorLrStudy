@@ -55,6 +55,55 @@ Key features:
 
 Helper component for a number entity whose value survives reboots.
 
+## Using in Your Own Project
+
+Add to your ESPHome YAML to import `vl53l1x` and `roode` directly from this repo:
+
+```yaml
+external_components:
+  - source:
+      type: git
+      url: https://github.com/fireto/esphome-fl1DoorLrStudy
+      ref: main
+    components: [vl53l1x, roode]
+```
+
+Pin to a specific release tag for stability (e.g. `ref: v1.0.0`). Use `ref: main` to always track the latest.
+
+Minimal people-counter config:
+
+```yaml
+i2c:
+  sda: GPIO21
+  scl: GPIO22
+
+vl53l1x:
+  calibration:
+    ranging: auto
+
+roode:
+  sampling: 2
+  roi: auto
+  detection_thresholds:
+    min: 30%
+    max: 85%
+
+number:
+  - platform: roode
+    people_counter:
+      name: People Count
+
+binary_sensor:
+  - platform: roode
+    presence_sensor:
+      name: Presence
+
+text_sensor:
+  - platform: roode
+    entry_exit_event:
+      name: Last Direction
+```
+
 ## YAML Configuration
 
 ```
