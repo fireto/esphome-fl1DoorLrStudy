@@ -55,11 +55,16 @@ globals:
     initial_value: 'true'
 
 external_components:
+  # GitHub (use after pushing; pin to a tag for stability)
+  # - source:
+  #     type: git
+  #     url: https://github.com/fireto/esphome-fl1DoorLrStudy
+  #     ref: main
+  #   components: [vl53l1x, roode, persisted_number]
+  # Local development
   - source:
-      type: git
-      url: https://github.com/fireto/esphome-fl1DoorLrStudy
-      ref: main
-    components: [vl53l1x, roode, persisted_number]
+      type: local
+      path: components
 
 # vl53l1x time of flight sensor from ST
 # datasheet: https://www.st.com/resource/en/datasheet/vl53l1x.pdf
