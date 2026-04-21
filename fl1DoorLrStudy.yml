@@ -18,6 +18,8 @@ esp32:
     type: esp-idf
     sdkconfig_options:
       CONFIG_ESP_TASK_WDT_TIMEOUT_S: "30"
+    advanced:
+      minimum_chip_revision: "3.0"
 
 packages:
   # wifi: !include common/wifi.yml
@@ -39,7 +41,7 @@ packages:
 #     window: 1100ms
 #     active: true
 
-# bluetooth_proxy:  # Disabled: causes ~13s BLE init blocking WDT in esp32_ble::ble_setup_()
+bluetooth_proxy:  # Disabled: causes ~13s BLE init blocking WDT in esp32_ble::ble_setup_()
 
 i2c:
   sda: 13
@@ -96,11 +98,11 @@ pcf8574:
 button:
 # restart the controller from HA button
   - platform: restart
-    name: $upperDevicename Restart
+    name:  Restart
 
   - platform: roode
     recalibration:
-      name: $upperDevicename Recalibrate
+      name:  Recalibrate
   
 # Trigger open study door action
   - platform: template
@@ -150,11 +152,11 @@ number:
 
 binary_sensor:
   - platform: status
-    name: $upperDevicename API Status
+    name:  API Status
 
   - platform: roode
     presence_sensor:
-      name: $upperDevicename presence
+      name:  presence
       filters:
         - delayed_on_off: 500ms
 
@@ -217,7 +219,7 @@ binary_sensor:
       - delayed_on: 250ms
       - delayed_off: 250ms 
     on_press:
-      # Open door only if lrEntryActive is true.
+      # Open door always from study side, no need to check lrEntryActive state.
       then:
         if:
           condition:
@@ -228,35 +230,35 @@ binary_sensor:
             - button.press: doorLrStudyOpen
 
 # Illumination sensor bh1750
-# datasheet: 
+# datasheet: https://www.mouser.com/datasheet/2/348/bh1750fvi-e-186247.pdf
 sensor:
   - platform: bh1750
-    name: "$upperDevicename Illuminance"
+    name: "Illuminance"
     address: 0x23
     update_interval: 30s
 
   - platform: roode
-    id: $upperDevicename
+    id: $devicename
     distance_entry:
-      name: $upperDevicename distance entry
+      name: distance entry
       filters:
         - delta: 100.0
     distance_exit:
-      name: $upperDevicename distance exit
+      name: distance exit
       filters:
         - delta: 100.0
     min_threshold_entry:
-      name: $upperDevicename Zone 0 min
+      name: Zone 0 min
     max_threshold_entry:
-      name: $upperDevicename Zone 0 max
+      name: Zone 0 max
     min_threshold_exit:
-      name: $upperDevicename Zone 1 min
+      name: Zone 1 min
     max_threshold_exit:
-      name: $upperDevicename Zone 1 max
+      name: Zone 1 max
     roi_height_entry:
-      name: $upperDevicename ROI height
+      name: ROI height
     roi_width_entry:
-      name: $upperDevicename ROI width    
+      name: ROI width    
 
 
   # - platform: uptime
@@ -374,13 +376,13 @@ sensor:
 text_sensor:
   - platform: roode
     version:
-      name: $upperDevicename roode version
+      name: roode version
   
   - platform: roode
     entry_exit_event:
-      name: $upperDevicename last direction
+      name: last direction
 
   # - platform: template
-  #   name: $upperDevicename Uptime Human Readable
+  #   name: Uptime Human Readable
   #   id: uptime_human
   #   icon: mdi:clock-start
