@@ -164,16 +164,19 @@ void VL53L1X::set_ranging_mode(const RangingMode *mode) {
   auto status = this->sensor.SetDistanceMode(mode->mode);
   if (status != VL53L1_ERROR_NONE) {
     ESP_LOGE(TAG, "Could not set distance mode: %d, error code: %d", mode->mode, status);
+    return;
   }
 
   status = this->sensor.SetTimingBudgetInMs(mode->timing_budget);
   if (status != VL53L1_ERROR_NONE) {
     ESP_LOGE(TAG, "Could not set timing budget: %d ms, error code: %d", mode->timing_budget, status);
+    return;
   }
 
   status = this->sensor.SetInterMeasurementInMs(mode->delay_between_measurements);
   if (status != VL53L1_ERROR_NONE) {
     ESP_LOGE(TAG, "Could not set measurement delay: %d ms, error code: %d", mode->delay_between_measurements, status);
+    return;
   }
 
   this->ranging_mode = mode;

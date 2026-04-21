@@ -12,7 +12,6 @@
 #include "orientation.h"
 #include "zone.h"
 
-using namespace esphome::vl53l1x;
 using TofSensor = esphome::vl53l1x::VL53L1X;
 
 namespace esphome {
@@ -87,7 +86,7 @@ class Roode : public PollingComponent {
   bool handle_sensor_status();
   void calibrateDistance();
   void calibrate_zones();
-  const RangingMode *determine_ranging_mode(uint16_t entry_distance, uint16_t exit_distance);
+  const vl53l1x::RangingMode *determine_ranging_mode(uint16_t entry_distance, uint16_t exit_distance);
   void publish_sensor_configuration(Zone &entry, Zone &exit);
   void updateCounter(int delta);
   Orientation orientation_{Parallel};

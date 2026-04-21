@@ -117,9 +117,6 @@ void Roode::path_tracking(Zone *zone) {
 
   if (AnEventHasOccured) {
     ESP_LOGD(TAG, "Event has occured, AllZonesCurrentStatus: %d", AllZonesCurrentStatus);
-    if (path_track_filling_size_ < 4) {
-      path_track_filling_size_++;
-    }
 
     if ((left_previous_status_ == NOBODY) && (right_previous_status_ == NOBODY)) {
       ESP_LOGD(TAG, "Nobody anywhere, AllZonesCurrentStatus: %d", AllZonesCurrentStatus);
@@ -143,7 +140,13 @@ void Roode::path_tracking(Zone *zone) {
       }
       path_track_filling_size_ = 1;
     } else {
-      path_track_[path_track_filling_size_ - 1] = AllZonesCurrentStatus;
+      if (path_track_filling_size_ == 4) {
+        // Buffer saturated before zones cleared — sequence is invalid, start fresh.
+        ESP_LOGD(TAG, "Path track overflow — resetting");
+        reset_path_tracking();
+      }
+      path_track_[path_track_filling_size_] = AllZonesCurrentStatus;
+      path_track_filling_size_++;
     }
   }
 
@@ -166,6 +169,7 @@ void Roode::updateCounter(int delta) {
 }
 
 void Roode::recalibration() {
+  current_zone = &entry;
   reset_path_tracking();
   calibrate_zones();
 }
@@ -177,23 +181,23 @@ void Roode::reset_path_tracking() {
   right_previous_status_ = NOBODY;
 }
 
-const RangingMode *Roode::determine_ranging_mode(uint16_t average_entry_zone_distance,
-                                                 uint16_t average_exit_zone_distance) {
+const vl53l1x::RangingMode *Roode::determine_ranging_mode(uint16_t average_entry_zone_distance,
+                                                          uint16_t average_exit_zone_distance) {
+  // Only min matters: max >= min so all "max > threshold" guards in the original were always true.
   uint16_t min = std::min(average_entry_zone_distance, average_exit_zone_distance);
-  uint16_t max = std::max(average_entry_zone_distance, average_exit_zone_distance);
   if (min <= short_distance_threshold) {
-    return Ranging::Short;
+    return vl53l1x::Ranging::Short;
   }
-  if (max > short_distance_threshold && min <= medium_distance_threshold) {
-    return Ranging::Medium;
+  if (min <= medium_distance_threshold) {
+    return vl53l1x::Ranging::Medium;
   }
-  if (max > medium_distance_threshold && min <= medium_long_distance_threshold) {
-    return Ranging::Long;
+  if (min <= medium_long_distance_threshold) {
+    return vl53l1x::Ranging::Long;
   }
-  if (max > medium_long_distance_threshold && min <= long_distance_threshold) {
-    return Ranging::Longer;
+  if (min <= long_distance_threshold) {
+    return vl53l1x::Ranging::Longer;
   }
-  return Ranging::Longest;
+  return vl53l1x::Ranging::Longest;
 }
 
 void Roode::calibrate_zones() {
@@ -215,7 +219,7 @@ void Roode::calibrate_zones() {
 }
 
 void Roode::calibrateDistance() {
-  auto *const initial = distanceSensor->get_ranging_mode_override().value_or(Ranging::Longest);
+  auto *const initial = distanceSensor->get_ranging_mode_override().value_or(vl53l1x::Ranging::Longest);
   distanceSensor->set_ranging_mode(initial);
 
   entry.calibrateThreshold(distanceSensor, number_attempts);
