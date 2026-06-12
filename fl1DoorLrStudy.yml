@@ -235,7 +235,9 @@ sensor:
   - platform: bh1750
     name: "Illuminance"
     address: 0x23
-    update_interval: 30s
+    # 5s so a sample taken while the ceiling light is on goes stale quickly —
+    # ActOnOccupied gates on lux<20 and a fresh re-entry must not see our own light
+    update_interval: 5s
 
   - platform: roode
     id: $devicename
