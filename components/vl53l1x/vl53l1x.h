@@ -25,7 +25,15 @@ class VL53L1X : public i2c::I2CDevice, public Component {
   /** This connects directly to a sensor */
   float get_setup_priority() const override { return setup_priority::DATA; };
 
-  optional<uint16_t> read_distance(ROI *roi, VL53L1_Error &error);
+  /**
+   * Non-blocking read using continuous ranging (ST people-counting flow).
+   * `roi` is the zone the in-flight frame must belong to; `next_roi` is
+   * programmed before the interrupt is cleared so the *next* frame ranges
+   * the other zone without a stop/start cycle. In autonomous mode the next
+   * measurement only starts once the interrupt is cleared, so the new ROI
+   * is guaranteed to apply to it.
+   */
+  optional<uint16_t> read_distance(ROI *roi, const ROI *next_roi, VL53L1_Error &error);
   void set_ranging_mode(const RangingMode *mode);
 
   void set_xshut_pin(GPIOPin *pin) { this->xshut_pin = pin; }
@@ -51,6 +59,7 @@ class VL53L1X : public i2c::I2CDevice, public Component {
   VL53L1_Error init();
   VL53L1_Error wait_for_boot();
   VL53L1_Error get_device_state(uint8_t *device_state);
+  VL53L1_Error apply_roi_(const ROI &roi);
 
   bool ranging_active_{false};
   uint32_t ranging_start_time_{0};

@@ -53,6 +53,7 @@ void Roode::setup() {
   left_zone_ = invert_direction_ ? &exit : &entry;
   reset_path_tracking();
   calibrate_zones();
+  this->high_freq_.start();
 }
 
 void Roode::update() {
@@ -66,7 +67,10 @@ void Roode::update() {
 
 void Roode::loop() {
   App.feed_wdt();
-  bool fresh = this->current_zone->readDistance(distanceSensor);
+  Zone *next_zone = this->current_zone == &this->entry ? &this->exit : &this->entry;
+  // The next zone's ROI is programmed into the sensor before this frame's
+  // interrupt is cleared, so frames alternate zones without stop/start cycles.
+  bool fresh = this->current_zone->readDistance(distanceSensor, &next_zone->roi);
   if (!fresh) {
     return;
   }
@@ -74,7 +78,7 @@ void Roode::loop() {
   if (handle_sensor_status()) {
     path_tracking(this->current_zone);
   }
-  this->current_zone = this->current_zone == &this->entry ? &this->exit : &this->entry;
+  this->current_zone = next_zone;
 }
 
 bool Roode::handle_sensor_status() {
@@ -165,17 +169,26 @@ void Roode::path_tracking(Zone *zone) {
           if (entry_exit_event_sensor != nullptr) {
             entry_exit_event_sensor->publish_state("Entry");
           }
+        } else {
+          ESP_LOGD(TAG, "Unmatched path sequence [%d,%d,%d] — crossing not counted", path_track_[1], path_track_[2],
+                   path_track_[3]);
         }
+      } else if (path_track_filling_size_ > 2) {
+        ESP_LOGD(TAG, "Incomplete path sequence [%d,%d] (%d events) — not counted", path_track_[1], path_track_[2],
+                 path_track_filling_size_ - 1);
       }
       path_track_filling_size_ = 1;
     } else {
       if (path_track_filling_size_ == 4) {
-        // Buffer saturated before zones cleared — sequence is invalid, start fresh.
-        ESP_LOGD(TAG, "Path track overflow — resetting");
-        reset_path_tracking();
+        // More than 4 events before the doorway cleared (dwell, door swing,
+        // noise). Clamp like the original ST algorithm: overwrite the last
+        // slot. Never reset zone statuses here — they describe a person who
+        // is still in the FOV, and clearing them re-triggers phantom events.
+        path_track_[3] = AllZonesCurrentStatus;
+      } else {
+        path_track_[path_track_filling_size_] = AllZonesCurrentStatus;
+        path_track_filling_size_++;
       }
-      path_track_[path_track_filling_size_] = AllZonesCurrentStatus;
-      path_track_filling_size_++;
     }
   }
 

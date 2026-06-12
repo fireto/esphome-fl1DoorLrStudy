@@ -31,7 +31,9 @@ class Zone {
  public:
   explicit Zone(uint8_t id) : id{id} {};
   void dump_config() const;
-  bool readDistance(TofSensor *distanceSensor);
+  /** `next_roi` is programmed for the following frame (continuous ranging);
+   *  defaults to this zone's own ROI when nullptr (calibration loops). */
+  bool readDistance(TofSensor *distanceSensor, const ROI *next_roi = nullptr);
   void reset_roi(uint8_t default_center);
   void calibrateThreshold(TofSensor *distanceSensor, int number_attempts);
   void roi_calibration(uint16_t entry_threshold, uint16_t exit_threshold, Orientation orientation);

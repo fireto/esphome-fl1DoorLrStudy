@@ -7,6 +7,7 @@
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "esphome/core/application.h"
 #include "esphome/core/component.h"
+#include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
 #include "../vl53l1x/vl53l1x.h"
 #include "orientation.h"
@@ -83,6 +84,9 @@ class Roode : public PollingComponent {
 
   VL53L1_Error last_sensor_status = VL53L1_ERROR_NONE;
   VL53L1_Error sensor_status = VL53L1_ERROR_NONE;
+  // Frames arrive every ~25-105 ms (continuous ranging); without this the
+  // 16 ms main-loop interval adds up to 16 ms latency to every data-ready poll.
+  HighFrequencyLoopRequester high_freq_;
   void path_tracking(Zone *zone);
   void reset_path_tracking();
   bool handle_sensor_status();

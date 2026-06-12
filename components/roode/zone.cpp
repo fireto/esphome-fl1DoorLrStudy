@@ -16,10 +16,10 @@ void Zone::dump_config() const {
                 threshold.max_percentage.value_or(pct(threshold.max, threshold.idle)), threshold.idle);
 }
 
-bool Zone::readDistance(TofSensor *distanceSensor) {
+bool Zone::readDistance(TofSensor *distanceSensor, const ROI *next_roi) {
   last_sensor_status = sensor_status;
 
-  auto result = distanceSensor->read_distance(&roi, sensor_status);
+  auto result = distanceSensor->read_distance(&roi, next_roi != nullptr ? next_roi : &roi, sensor_status);
   if (!result.has_value()) {
     return false;  // Not ready yet or error
   }

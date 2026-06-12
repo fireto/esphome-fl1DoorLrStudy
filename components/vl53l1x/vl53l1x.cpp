@@ -161,6 +161,12 @@ void VL53L1X::set_ranging_mode(const RangingMode *mode) {
     return;
   }
 
+  // Distance mode / timing budget must not be changed while ranging is active.
+  if (this->ranging_active_) {
+    this->sensor.StopRanging();
+    this->ranging_active_ = false;
+  }
+
   auto status = this->sensor.SetDistanceMode(mode->mode);
   if (status != VL53L1_ERROR_NONE) {
     ESP_LOGE(TAG, "Could not set distance mode: %d, error code: %d", mode->mode, status);
@@ -183,30 +189,40 @@ void VL53L1X::set_ranging_mode(const RangingMode *mode) {
   ESP_LOGI(TAG, "Set ranging mode: %s", mode->name);
 }
 
-optional<uint16_t> VL53L1X::read_distance(ROI *roi, VL53L1_Error &status) {
+VL53L1_Error VL53L1X::apply_roi_(const ROI &roi) {
+  ESP_LOGVV(TAG, "Setting new ROI: { width: %d, height: %d, center: %d }", roi.width, roi.height, roi.center);
+  auto status = this->sensor.SetROI(roi.width, roi.height);
+  if (status != VL53L1_ERROR_NONE) {
+    ESP_LOGE(TAG, "Could not set ROI width/height, error code: %d", status);
+    return status;
+  }
+  status = this->sensor.SetROICenter(roi.center);
+  if (status != VL53L1_ERROR_NONE) {
+    ESP_LOGE(TAG, "Could not set ROI center, error code: %d", status);
+  }
+  return status;
+}
+
+optional<uint16_t> VL53L1X::read_distance(ROI *roi, const ROI *next_roi, VL53L1_Error &status) {
   if (this->is_failed()) {
     ESP_LOGW(TAG, "Cannot read distance while component is failed");
     return {};
   }
 
-  // If ROI changed while ranging was active on the previous zone, abort it.
+  // The in-flight frame belongs to last_roi. If the caller wants a different
+  // zone (startup, recalibration), the pipeline must be resynced via stop/start.
+  // In steady alternation this never triggers: the previous read already
+  // programmed this caller's ROI as next_roi.
   if (this->ranging_active_ && (!this->last_roi.has_value() || *roi != this->last_roi.value())) {
     this->sensor.StopRanging();
     this->ranging_active_ = false;
   }
 
-  // Phase 1: start ranging (returns {} — caller must call again next loop()).
+  // Phase 1: start continuous ranging (returns {} — caller retries next loop()).
   if (!this->ranging_active_) {
     if (!this->last_roi.has_value() || *roi != this->last_roi.value()) {
-      ESP_LOGVV(TAG, "Setting new ROI: { width: %d, height: %d, center: %d }", roi->width, roi->height, roi->center);
-      status = this->sensor.SetROI(roi->width, roi->height);
+      status = this->apply_roi_(*roi);
       if (status != VL53L1_ERROR_NONE) {
-        ESP_LOGE(TAG, "Could not set ROI width/height, error code: %d", status);
-        return {};
-      }
-      status = this->sensor.SetROICenter(roi->center);
-      if (status != VL53L1_ERROR_NONE) {
-        ESP_LOGE(TAG, "Could not set ROI center, error code: %d", status);
         return {};
       }
       this->last_roi = *roi;
@@ -268,7 +284,10 @@ optional<uint16_t> VL53L1X::read_distance(ROI *roi, VL53L1_Error &status) {
     return {};  // Not ready yet — caller will retry next loop()
   }
 
-  // Phase 3: data is ready — read, clear, stop.
+  // Phase 3: data is ready — read it, program the next zone's ROI, then clear
+  // the interrupt. Ranging stays active: in autonomous mode the next frame only
+  // starts after the interrupt is cleared, so the new ROI applies to it and the
+  // pipeline alternates zones with zero stop/start overhead.
   uint16_t distance;
   status = this->sensor.GetDistanceInMm(&distance);
   if (status != VL53L1_ERROR_NONE) {
@@ -278,21 +297,26 @@ optional<uint16_t> VL53L1X::read_distance(ROI *roi, VL53L1_Error &status) {
     return {};
   }
 
+  if (next_roi != nullptr && (!this->last_roi.has_value() || *next_roi != this->last_roi.value())) {
+    status = this->apply_roi_(*next_roi);
+    if (status != VL53L1_ERROR_NONE) {
+      // ROI state is now unknown — stop so the next call resyncs cleanly.
+      this->sensor.StopRanging();
+      this->ranging_active_ = false;
+      return {distance};  // This frame's reading is still valid
+    }
+    this->last_roi = *next_roi;
+  }
+
   status = this->sensor.ClearInterrupt();
   if (status != VL53L1_ERROR_NONE) {
     ESP_LOGE(TAG, "Could not clear interrupt, error code: %d", status);
     this->sensor.StopRanging();
     this->ranging_active_ = false;
-    return {};
+    return {distance};  // This frame's reading is still valid
   }
 
-  status = this->sensor.StopRanging();
-  this->ranging_active_ = false;
-  if (status != VL53L1_ERROR_NONE) {
-    ESP_LOGE(TAG, "Could not stop ranging, error code: %d", status);
-    return {};
-  }
-
+  this->ranging_start_time_ = millis();  // Timeout window restarts per frame
   ESP_LOGV(TAG, "Finished distance read: %d", distance);
   return {distance};
 }
