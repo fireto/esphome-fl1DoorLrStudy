@@ -81,10 +81,15 @@ vl53l1x:
 roode:
   id: roode_platform
   sampling: 2
+  # roi: auto resolves to 8x16 at this 2.6m mount. Kid detection (1.05m) was attempted
+  # with a compact 8x8 ROI + 95% threshold (see git history / memory), but the kid's dip
+  # (~2300mm) overlaps the exit-zone floor noise (also ~2300-2413mm) — unseparable by a
+  # single threshold, causing day-to-day drift. Reverted to the balanced 8x16 + 85% that
+  # counts cleanly (~+1/day) but does NOT detect the child. Tradeoff accepted 2026-06-26.
   roi: auto
   detection_thresholds:
     min: 30% # default minimum is any distance
-    max: 85% # default maximum is 85%  
+    max: 85% # default maximum is 85%
   zones:  
     invert: False
 
