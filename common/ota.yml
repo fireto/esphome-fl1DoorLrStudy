@@ -2,4 +2,5 @@
 ota:
   - platform: esphome
     id: fl1DoorLrStudy
-    password: !secret otaPwd
+    # Encrypted with the API key (ESPHome >= 2026.9). No password.
+    encryption:
