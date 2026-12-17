@@ -16,11 +16,11 @@ auto PersistedNumber::setup() -> void {
   if (!this->restore_value_) {
     value = this->traits.get_min_value();
   } else {
-    this->pref_ = global_preferences->make_preference<float>(this->get_object_id_hash());
+    this->pref_ = this->make_entity_preference<float>();
     if (this->pref_.load(&value)) {
-      ESP_LOGI("number", "'%s': Restored state %f", this->get_name().c_str(), value);
+      ESP_LOGI("number", "'%s': Restored state %f", LOG_STR_ARG(this->get_log_name()), value);
     } else {
-      ESP_LOGI("number", "'%s': No previous state found", this->get_name().c_str());
+      ESP_LOGI("number", "'%s': No previous state found", LOG_STR_ARG(this->get_log_name()));
       value = this->traits.get_min_value();
     }
   }
