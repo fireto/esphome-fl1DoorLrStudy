@@ -76,7 +76,8 @@ vl53l1x:
   # pins:
   #   interrupt: GPIO33  # wire VL53L1X INT pad to GPIO33 to enable fast path
   calibration:
-    ranging: auto
+    # Fixed. `auto` measures the doorway at each boot (see detection_thresholds).
+    ranging: long
 
 roode:
   id: roode_platform
@@ -86,12 +87,25 @@ roode:
   # (~2300mm) overlaps the exit-zone floor noise (also ~2300-2413mm) — unseparable by a
   # single threshold, causing day-to-day drift. Reverted to the balanced 8x16 + 85% that
   # counts cleanly (~+1/day) but does NOT detect the child. Tradeoff accepted 2026-06-26.
-  roi: auto
-  detection_thresholds:
-    min: 30% # default minimum is any distance
-    max: 85% # default maximum is 85%
-  zones:  
+  # All values below are fixed since 30.12.2026. The sensor does not move, thus it
+  # needs no calibration. `auto` and `%` use the distance that the sensor measures
+  # at boot. On 29.12.2026 it booted with the door closed: the exit maximum became
+  # 1298 mm, the ROI became 4x8, and 46 of 49 passages were not counted.
+  # The values are 30 % and 85 % of the open doorway (entry 2496 mm, exit 2539 mm).
+  # The Recalibrate button does not change them.
+  roi:
+    height: 16
+    width: 8
+  zones:
     invert: False
+    entry:
+      detection_thresholds:
+        min: 750mm
+        max: 2120mm
+    exit:
+      detection_thresholds:
+        min: 760mm
+        max: 2130mm
 
 # load module for PCF8574 Remote 8-Bit I/O Expanderfor I2C Bus
 # datasheet https://www.ti.com/lit/ds/symlink/pcf8574.pdf
